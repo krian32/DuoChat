@@ -1,0 +1,10 @@
+{
+  "name": "DuoChat",
+  "description": "Private 2-user social messaging app with real-time text, voice, and location sharing.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ],
+  "majorCapabilities": []
+}
