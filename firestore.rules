@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() { return request.auth != null; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isValidId(id) { return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); }
+    
+    match /users/{userId} {
+      function isValidUser(data) {
+        return data.keys().hasAll(['email', 'displayName', 'createdAt'])
+            && data.keys().size() <= 4
+            && data.email is string && data.email.size() <= 100
+            && data.displayName is string && data.displayName.size() <= 100
+            && (data.get('photoURL', '') is string && data.get('photoURL', '').size() <= 500);
+      }
+      
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() 
+        && request.auth.uid == userId 
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().createdAt == request.time;
+        
+      allow update: if isSignedIn()
+        && request.auth.uid == userId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL'])
+        && incoming().displayName is string && incoming().displayName.size() <= 100
+        && incoming().photoURL is string && incoming().photoURL.size() <= 500;
+    }
+
+    match /conversations/{conversationId} {
+      function isValidConversation(data) {
+        return data.keys().hasAll(['members', 'createdAt'])
+            && data.keys().size() == 2
+            && data.members is list
+            && data.members.size() <= 2
+            && data.members.size() > 0;
+      }
+      
+      allow read: if isSignedIn();
+      
+      allow create: if isSignedIn()
+        && isValidId(conversationId)
+        && isValidConversation(incoming())
+        && request.auth.uid in incoming().members
+        && incoming().createdAt == request.time;
+        
+      allow update: if isSignedIn()
+        && request.auth.uid in incoming().members
+        && incoming().diff(existing()).affectedKeys().hasOnly(['members'])
+        && incoming().members is list
+        && incoming().members.size() <= 2
+        && incoming().members.hasAll(existing().members)
+        && (request.auth.uid in existing().members || existing().members.size() < 2);
+        
+      match /messages/{messageId} {
+        function isMember() {
+          return request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.members;
+        }
+        
+        function isValidMessage(data) {
+          return data.keys().hasAll(['senderId', 'type', 'content', 'createdAt', 'seen'])
+              && data.keys().size() == 5
+              && data.senderId == request.auth.uid
+              && data.type is string && data.type.size() <= 20
+              && data.content is string && data.content.size() <= 2000
+              && data.seen is bool;
+        }
+
+        allow read: if isSignedIn() && isMember();
+        
+        allow create: if isSignedIn()
+          && isMember()
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && incoming().createdAt == request.time;
+          
+        allow update: if isSignedIn()
+          && isMember()
+          && incoming().diff(existing()).affectedKeys().hasOnly(['seen'])
+          && incoming().seen is bool;
+      }
+    }
+  }
+}

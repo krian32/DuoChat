@@ -1,0 +1,60 @@
+{
+  "entities": {
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A single conversation document restricting access to max 2 members.",
+      "type": "object",
+      "properties": {
+        "members": {
+          "type": "array",
+          "description": "List of user IDs participating in the conversation. Max 2.",
+          "items": { "type": "string" }
+        },
+        "createdAt": {
+          "type": "object",
+          "description": "Timestamp of creation."
+        }
+      },
+      "required": ["members"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "A single message inside a conversation.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "type": { "type": "string", "enum": ["text", "image", "voice", "location"] },
+        "content": { "type": "string", "description": "Text content, Cloudinary URL, or JSON string for map coordinates." },
+        "createdAt": { "type": "object" },
+        "seen": { "type": "boolean" }
+      },
+      "required": ["senderId", "type", "content", "createdAt", "seen"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public profile info for a user.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "photoURL": { "type": "string" },
+        "createdAt": { "type": "object" }
+      },
+      "required": ["email", "displayName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users/{userId}": {
+      "schema": "UserProfile",
+      "description": "User profile information."
+    },
+    "conversations/{conversationId}": {
+      "schema": "Conversation",
+      "description": "The main conversation document. Keeps track of the 2 members."
+    },
+    "conversations/{conversationId}/messages/{messageId}": {
+      "schema": "Message",
+      "description": "A message within the conversation."
+    }
+  }
+}
